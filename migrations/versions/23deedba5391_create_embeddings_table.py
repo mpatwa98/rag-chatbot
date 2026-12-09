@@ -24,7 +24,7 @@ def upgrade() -> None:
         CREATE TABLE embeddings (
             id BIGSERIAL PRIMARY KEY,
             content TEXT NOT NULL,
-            embedding vector(2000) NOT NULL,
+            embedding vector(1536) NOT NULL,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
         """

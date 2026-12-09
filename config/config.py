@@ -18,9 +18,10 @@ class Settings(BaseSettings):
     supabase_secret_access_key: str = Field(
         default="", validation_alias="SUPABASE_SECRET_ACCESS_KEY"
     )
-    vector_database_url: str = Field(default="", validation_alias="VECTOR_DATABASE_URL")
-    migration_database_url: str = Field(
-        default="", validation_alias="MIGRATION_DATABASE_URL"
+    database_url: str = Field(default="", validation_alias="DATABASE_URL")
+    embedding_model: str = Field(default="", validation_alias="EMBEDDING_MODEL")
+    embedding_dimensions: int = Field(
+        default=1536, validation_alias="EMBEDDING_DIMENSIONS"
     )
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")

@@ -3,18 +3,18 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlsplit
 
 import asyncpg
-from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from langchain_docling.loader import DoclingLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from config.config import get_settings
 from config.dependencies import OpenRouterDep, S3ClientDep, SettingsDep
 from dto.chat_request import ChatRequest
 
 router = APIRouter()
-
-EMBEDDING_MODEL = "nvidia/nemotron-3.5-embed-8b:free"
-EMBEDDING_DIMENSIONS = 2000
 
 
 @asynccontextmanager
@@ -98,16 +98,32 @@ async def attach_file(s3_client: S3ClientDep):
     return {"status": "completed", "data": response}
 
 
+@app.post("/parse")
+async def parse_documents(file_path: str):
+    source_scheme = urlsplit(file_path).scheme.lower()
+    if not source_scheme and not Path(file_path).is_file():
+        raise HTTPException(status_code=404, detail=f"File not found: {file_path}")
+
+    loader = DoclingLoader(file_path=file_path)
+    text_splitter = RecursiveCharacterTextSplitter(chunk_size=100, chunk_overlap=0)
+
+    texts: list[str] = []
+    for document in loader.lazy_load():
+        chunks = text_splitter.split_documents([document])
+        texts.extend(chunk.page_content for chunk in chunks)
+
+    return {"text": texts}
+
+
 @app.post("/embedding")
 async def create_embeddings(
-    client: OpenRouterDep,
-    conn: DatabaseConnectionDep,
+    client: OpenRouterDep, conn: DatabaseConnectionDep, settings=Depends(get_settings)
 ):
     text = "The quick brown fox jumps over the lazy dog"
     res = client.embeddings.generate(
         input=text,
-        model=EMBEDDING_MODEL,
-        dimensions=EMBEDDING_DIMENSIONS,
+        model=settings.embedding_model,
+        dimensions=settings.embedding_dimensions,
         encoding_format="float",
     )
     if isinstance(res, str):
@@ -118,9 +134,9 @@ async def create_embeddings(
     embedding = res.data[0].embedding
     if isinstance(embedding, str):
         raise TypeError("Expected the embedding service to return float values")
-    if len(embedding) != EMBEDDING_DIMENSIONS:
+    if len(embedding) != settings.embedding_dimensions:
         raise RuntimeError(
-            f"Expected a {EMBEDDING_DIMENSIONS}-dimension embedding, "
+            f"Expected a {settings.embedding_dimensions}-dimension embedding, "
             f"received {len(embedding)} dimensions"
         )
 
