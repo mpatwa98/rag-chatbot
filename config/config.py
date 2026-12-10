@@ -23,10 +23,13 @@ class Settings(BaseSettings):
     embedding_dimensions: int = Field(
         default=1536, validation_alias="EMBEDDING_DIMENSIONS"
     )
+    supabase_storage_region: str = Field(
+        default="", validation_alias="SUPABASE_STORAGE_REGION"
+    )
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 
 @lru_cache
-def get_settings():
+def get_settings() -> Settings:
     return Settings()
